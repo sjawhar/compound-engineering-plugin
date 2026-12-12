@@ -41,7 +41,9 @@ agent-browser screenshot --full out-full.png
 
 # Navigation and waits
 agent-browser back
-agent-browser wait @e1
+agent-browser wait --text "Expected text"
 ```
+
+`wait` takes text (`--text`) or a CSS selector, not a ref: agent-browser 0.45.0 times out on `wait @e1` (vercel-labs/agent-browser#2405).
 
 Use the installed core documentation for console-error inspection and any command not shown here. Do not switch to another browser driver after the first route is tested.
