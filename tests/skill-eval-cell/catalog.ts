@@ -23,7 +23,7 @@ export const PR_OPENING_BASE_REF = "f6c301cafc888f965ffd99195eb5f95ac2c6d9a8"
 /** main before the right-size-ceremony change (#1513 release commit): the A/B base for its rows. */
 export const RIGHT_SIZE_BASE_REF = "925b4ef71cbee0b4205693c4cafc9b2c557a603a"
 /** main before CODING_STANDARDS.md became the designated criteria source: the A/B base for the standards-discovery rows. */
-export const STANDARDS_SOURCE_BASE_REF = "799702cf0f5405c9361548cd86490c5603e2632c"
+export const STANDARDS_SOURCE_BASE_REF = "84bdf8c5a19f166b6c1d787254e96dd12931c9a7"
 /** main before conflicting CODING_STANDARDS.md files had a stated precedence (#2047). */
 export const STANDARDS_PRECEDENCE_BASE_REF = "dd9b7921c9c80498eba84994ff1b8e1e81dbc1db"
 /** main after #1514 merged: the product-lens activation leg still read "alternatives plausibly exist". */

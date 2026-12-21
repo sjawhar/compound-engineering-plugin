@@ -416,12 +416,20 @@ for (let i = 0; i < 25; i++) {
     }
   }, 90_000)
 
-  test("a load error the report omits points at bun's output", () => {
+  test("points to the load error whether or not Bun reports a failing test", () => {
     const dir = fixture(`import { test } from "bun:test"\ntest("ok", () => {})\n`)
     writeFileSync(path.join(dir, "broken.test.ts"), `import "./no-such-module"\n`)
     const r = runRunner(dir, ["./fixture.test.ts", "./broken.test.ts"])
     expect(r.status).not.toBe(0)
-    expect(lastLine(r.stderr)).toContain("lists no failing test")
+    const diagnostic = "Cannot find module './no-such-module'"
+    expect(r.stderr).toContain(diagnostic)
+    if (r.stderr.includes(RECAP)) {
+      expect(recapOf(r.stderr)).toContain("\n  broken.test.ts > (unhandled error)\n")
+      expect(lastLine(r.stderr)).toContain(diagnostic)
+    } else {
+      expect(lastLine(r.stderr)).toContain("lists no failing test")
+      expect(lastLine(r.stderr)).toContain("in bun's output above")
+    }
   }, 90_000)
 
   test("a filter that matches no files says no report was written", () => {

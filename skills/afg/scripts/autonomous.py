@@ -2,7 +2,7 @@
 """Policy, state and landing gate for afg.
 
 This script is the only writer of autonomous-mode state and the only path through which
-autonomous mode merges, pushes to the default branch, updates a PR branch, or closes
+autonomous mode merges, pushes to the default branch, or closes
 an item. It reads policy and GitHub facts itself; a caller supplies only what to
 act on and receipts the script checks.
 
@@ -1766,8 +1766,6 @@ def gate(repo, policy, rows, number):
         # Something passed, but nothing that also judges the default branch.
         reasons.append("checks-unrelated")
     reasons += main_reasons(repo, motion, job, passed, state)
-    if git("merge-base", "--is-ancestor", base, head, check=False).returncode != 0:
-        reasons.append("behind")
     stopped = stops(policy, facts, trust == "own")
     if stopped:
         reasons.append("hard-limit")
@@ -2988,43 +2986,6 @@ def cmd_gate(a, repo):
     return deny(*reasons, **facts) if reasons else emit({"allowed": True, **facts})
 
 
-def cmd_update(a, repo):
-    """Bring a PR that is otherwise next to land up to date, voiding its receipts."""
-    policy, rows = load_policy(repo), ledger(repo)
-    reasons, facts = gate(repo, policy, rows, a.pr)
-    remade = {"behind", "checks-unknown", "checks-red", "checks-unrelated", "merge-state-unstable"}
-    if {"checks-red", "checks-unknown"} & set(reasons) and "review-required" not in reasons:
-        remade.add("merge-state-blocked")
-    if facts.get("motion") == "main-red" and checks_at(repo, repo.tip())[0] == "red":
-        # The repair is rebound to the new tip once it is up to date.
-        remade.add("main-not-green")
-    blocking = [r for r in reasons if r not in remade and not r.startswith(("test-", "review-missing", "review-failed", "rule-", "guard-"))]
-    if blocking or "behind" not in reasons:
-        return deny(*(blocking or ["not-behind"]), **facts)
-    if ONTO:
-        return deny("target-merge-unpinned", **facts)  # gate says so too; this is the write it protects
-    if a.dry_run:
-        return emit({"would_update": a.pr, **facts})
-    with locked(repo):
-        require_lease(repo, a.token)
-        gh("api", "-X", "PUT", f"repos/{repo.name}/pulls/{a.pr}/update-branch", "-f", f"expected_head_sha={facts['head']}")
-        append(repo, "update", pr=a.pr, head=facts["head"])
-    # GitHub moves the head a moment later. Without it the caller reads the PR again, often too early.
-    head = None
-    for _ in range(1 if os.environ.get("AFG_NO_WAIT") else 15):
-        try:
-            head = pr_view(repo, a.pr)["headRefOid"]
-        except (Failure, KeyError, TypeError):
-            # The update is made and recorded. Not seeing its head does not undo that.
-            break
-        if head != facts["head"]:
-            break
-        head = None
-        if not os.environ.get("AFG_NO_WAIT"):
-            time.sleep(1)
-    return emit({"updated": a.pr, "was": facts["head"], **({"head": head} if head else {})})
-
-
 def merge_method(repo, policy):
     if policy["autonomous_merge_method"]:
         return "--" + policy["autonomous_merge_method"]
@@ -3191,9 +3152,9 @@ def cmd_close(a, repo):
     return emit({"closed": f"{a.kind}:{a.number}"})
 
 
-# What a run supplies itself, by testing, reviewing, judging, fixing, updating or waiting. Only its own PR is its to fix.
+# What a run supplies itself, by testing, reviewing, judging, fixing or waiting. Only its own PR is its to fix.
 RUN_FIXES = re.compile(r"-failed$|^(not-mergeable|checks-red|merge-state-dirty)$")
-RUN_SUPPLIES = re.compile(r"^((test|review|guard)-(missing|failed)|rule-unjudged|behind|not-mergeable|main-not-green|checks-(red|unknown)|merge-state-(unknown|unstable|dirty))$")
+RUN_SUPPLIES = re.compile(r"^((test|review|guard)-(missing|failed)|rule-unjudged|not-mergeable|main-not-green|checks-(red|unknown)|merge-state-(unknown|unstable|dirty))$")
 
 
 def cmd_park(a, repo):
@@ -3643,7 +3604,7 @@ def main():
     subject(p)
     p.add_argument("--inline", action="store_true", help="return the HTML in the JSON response without saving a page")
     p.add_argument("--shot", action="append", default=[], help="<before or after>=<image file>")
-    for name, fn in (("gate", cmd_gate), ("update", cmd_update), ("land", cmd_land)):
+    for name, fn in (("gate", cmd_gate), ("land", cmd_land)):
         p = add(name, fn, token=name != "gate", dry=name != "gate")
         p.add_argument("--pr", type=int, required=True)
         if name == "land":
