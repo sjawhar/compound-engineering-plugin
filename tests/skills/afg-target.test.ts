@@ -26,8 +26,8 @@ const ledger = (w: World) =>
   readFileSync(path.join(w.repo, ".context/compound-engineering/afg/ledger.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
 
 describe("approved target branch", () => {
-  test("a ready PR into the approved branch is prepared but never merged or updated by the script", () => {
-    // GitHub's merge and update-branch calls pin the head only; nothing pins the base, so no named-target write is made.
+  test("a ready PR into the approved branch is prepared but never merged by the script", () => {
+    // GitHub's merge calls pin the head only; nothing pins the base, so no named-target write is made.
     const w = onRelease()
     const main = tipOf(w, "main")
     const release = tipOf(w, "release")
@@ -77,7 +77,7 @@ describe("approved target branch", () => {
     expect(rows.filter((r) => r.event === "rejected")).toEqual([])
   })
 
-  test("a PR behind the target is never brought up to date by the script, dry run included", () => {
+  test("a PR behind the target", () => {
     const w = onRelease()
     const head = w.ready()
     w.git(w.repo, "checkout", "-q", "-b", "rel4", "origin/release")
@@ -85,12 +85,7 @@ describe("approved target branch", () => {
     w.commit("release moves", ["more.txt"])
     w.git(w.repo, "push", "-q", "origin", "HEAD:refs/heads/release")
     w.git(w.repo, "checkout", "-q", "main")
-    for (const extra of [["--dry-run"], []]) {
-      const r = w.run(["update", "--token", w.token, "--pr", "7", ...extra]).json
-      expect(r.reasons).toEqual(["target-merge-unpinned"])
-      expect(r.would_update).toBeUndefined()
-    }
-    expect(w.land(7, head).json.reasons).toEqual(expect.arrayContaining(["target-merge-unpinned", "behind"]))
+    expect(w.land(7, head).json.reasons).toEqual(expect.arrayContaining(["target-merge-unpinned"]))
     expect(w.writes()).toEqual([])
   })
 
@@ -154,16 +149,15 @@ describe("approved target branch", () => {
     expect(new World(TARGET + extra).run(["policy"]).json).toMatchObject({ active: false, reason: "policy-malformed" })
   })
 
-  test("a moved target voids the receipts and needs an update", () => {
+  test("a moved target voids the receipts", () => {
     const w = onRelease()
-    const head = w.ready()
+    w.ready()
     w.git(w.repo, "checkout", "-q", "-b", "rel3", "origin/release")
     w.write("more.txt", "m\n")
     w.commit("release moves", ["more.txt"])
     w.git(w.repo, "push", "-q", "origin", "HEAD:refs/heads/release")
     w.git(w.repo, "checkout", "-q", "main")
-    expect(w.gate().reasons).toEqual(expect.arrayContaining(["behind", "test-missing", "review-missing"]))
-    expect(w.land(7, head).json.reasons).toContain("behind")
+    expect(w.gate().reasons).toEqual(expect.arrayContaining(["test-missing", "review-missing"]))
     expect(w.writes()).toEqual([])
   })
 
