@@ -320,7 +320,6 @@ describe("what can never happen", () => {
   test.each([
     ["land", ["land", "--pr", "7", "--head", "a"]],
     ["direct", ["direct", "--sha", "a".repeat(40), "--job", "x"]],
-    ["update", ["update", "--pr", "7"]],
     ["gate", ["gate", "--pr", "7"]],
     ["guard", ["guard", "--pr", "7", "--file", "x"]],
     ["close", ["close", "--kind", "issue", "--number", "1", "--as", "fixed", "--evidence", "pr:7", "--comment", "x".repeat(30)]],
@@ -340,7 +339,7 @@ describe("what can never happen", () => {
     const list = [...src.match(/ALLOWED = \{([^}]+)\}/)![1]!.matchAll(/"([\w-]+)"/g)].map((m) => m[1]!)
     expect(list.filter((c) => !all.includes(c))).toEqual([])
     // A new one is refused until someone decides it belongs here.
-    expect(all.filter((c) => !list.includes(c)).sort()).toEqual(["close", "direct", "drop", "gate", "guard", "land", "looked", "page", "update"])
+    expect(all.filter((c) => !list.includes(c)).sort()).toEqual(["close", "direct", "drop", "gate", "guard", "land", "looked", "page"])
   })
 
   test("a job cannot open a PR, and the upstream commands need the mode", () => {

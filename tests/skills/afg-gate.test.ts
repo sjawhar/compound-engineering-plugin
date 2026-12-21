@@ -176,30 +176,13 @@ describe("merge gate", () => {
     expect(w.gate().reasons).toEqual(["checks-red"])
   })
 
-  test("a moved base is behind and voids receipts; update is pinned to the observed head", () => {
+  test("a moved base voids receipts", () => {
     const w = new World()
-    const head = w.ready()
+    w.ready()
     w.write("other.rb", "x\n")
     w.commit("base", ["other.rb"])
     w.git(w.repo, "push", "-q", "origin", "main")
-    expect(w.gate().reasons).toEqual(["behind", "test-missing", "review-missing"])
-    w.w.prs[7].updated_head = "e".repeat(40)
-    w.save()
-    // The new head comes back, so adopting it needs no second read.
-    expect(w.run(["update", "--token", w.token, "--pr", "7"]).json).toMatchObject({ updated: 7, was: head, head: "e".repeat(40) })
-    expect(w.writes()[0]).toContain(`expected_head_sha=${head}`)
-  })
-
-  test("an update that worked is a success when the PR cannot be read afterward", () => {
-    const w = new World()
-    const head = w.ready()
-    w.write("other.rb", "x\n")
-    w.commit("base", ["other.rb"])
-    w.git(w.repo, "push", "-q", "origin", "main")
-    w.w.view_fails_after_update = true
-    w.save()
-    expect(w.run(["update", "--token", w.token, "--pr", "7"])).toEqual({ code: 0, json: { updated: 7, was: head } })
-    expect(w.writes()).toHaveLength(1)
+    expect(w.gate().reasons).toEqual(["test-missing", "review-missing"])
   })
 
   test.each([
@@ -353,18 +336,6 @@ describe("merge gate", () => {
     w.w.prs[7].api_commits = Array(1000).fill(w.w.prs[7].api_commits[0])
     w.save()
     expect(w.run(["observe"]).json.prs.map((p: any) => p.handling)).toEqual(["diff-only", "land"])
-  })
-
-  test("update takes a behind PR whose required check failed", () => {
-    const w = new World()
-    const head = w.ready()
-    w.write("other.rb", "x\n")
-    w.commit("base", ["other.rb"])
-    w.git(w.repo, "push", "-q", "origin", "main")
-    w.fail(head)
-    w.w.prs[7].mergeStateStatus = "BLOCKED"
-    w.save()
-    expect(w.run(["update", "--token", w.token, "--pr", "7"]).json.updated).toBe(7)
   })
 
   test("an override's author spelling does not matter", () => {
