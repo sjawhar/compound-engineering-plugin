@@ -685,7 +685,7 @@ describe("ce-babysit-pr cross-skill contract parity", () => {
     const pipelineDelta = babysit.slice(pipelineStart, pipelineEnd)
 
     expect(pipeline).toMatch(/success only when[^.]{0,320}`all_checks_ok`[^.]{0,320}`stack_blocker`[^.]{0,80}(null|clear)/i)
-    expect(pipeline).toMatch(/success only when[^.]{0,640}`mergeability_certain`[^.]{0,160}`merge_state_status == "CLEAN"`[^.]{0,240}`branch_currency_blocker`[^.]{0,100}(null|clear)/i)
+    expect(pipeline).toMatch(/success only when[^.]{0,640}`mergeability_certain`[^.]{0,160}`merge_state_status == "CLEAN"` or `update_branch_at_merge`[^.]{0,240}`branch_currency_blocker`[^.]{0,100}(null|clear)/i)
     // The gate was once restated in watch-loop.md; a second copy drifts when only one is edited.
     expect(watchLoop).toMatch(/pipeline stop in `references\/pipeline.md`[^.]{0,120}owns both gates/)
     expect(watchLoop).not.toContain('`merge_state_status == "CLEAN"`')
@@ -828,12 +828,45 @@ describe("ce-babysit-pr cross-skill contract parity", () => {
     expect(currency).toMatch(/max-runtime[^.]{0,160}(claim|mutation)/i)
   })
 
+  test("behind maintenance uses positive host capability and exact observed OIDs", async () => {
+    const [babysit, currency] = await Promise.all([readBabysit(), readRepoFile(BRANCH_CURRENCY)])
+    const behindStart = babysit.indexOf('- **`BEHIND`: host-owned update only.**')
+    const behindEnd = babysit.indexOf('- **`DIRTY`: exact-base local repair only.**', behindStart)
+    const behindBlock = babysit.slice(behindStart, behindEnd)
+    for (const text of [babysit, currency]) {
+      expect(text).toContain("host_branch_update_capability == true")
+      expect(text).toMatch(/(denied|false)[\s\S]{0,160}(unknown)[\s\S]{0,260}needs-human/i)
+      expect(text).toMatch(/host[^.]{0,120}(update|operation)[^.]{0,180}(once|one time)/i)
+      expect(text).toMatch(/confirm[^.]{0,220}(contains|ancestor)[^.]{0,160}(observed )?base OID/i)
+      expect(text).toMatch(/host[^.]{0,160}(accept|mutation-observed)[^.]{0,180}(not|isn't)[^.]{0,120}(complet|confirm|success)/i)
+      expect(text).toMatch(/host_branch_update_capability[^.]{0,260}(not|never)[^.]{0,140}(Git push|direct push|push authority)/i)
+      expect(text).toContain("expected_head_sha")
+      expect(text).toMatch(/expected_head_sha[^.]{0,180}(observed|claimed)[^.]{0,100}head/i)
+      expect(text).toMatch(/422[^.]{0,180}(mismatch|stale|reconcile)/i)
+    }
+    expect(babysit).toMatch(/BEHIND[\s\S]{0,1000}revalidate[^.]{0,240}head[^.]{0,160}base OIDs/i)
+    expect(behindStart).toBeGreaterThan(-1)
+    expect(behindEnd).toBeGreaterThan(behindStart)
+    expect(behindBlock).toMatch(/confirm the exact claimed observation[^.]{0,180}fresh snapshot[^.]{0,180}ancestry evidence[^.]{0,180}observed base OID/i)
+    expect(behindBlock).toMatch(/claimed item's own `branch_currency_blocker`[^.]{0,120}need not be null beforehand/i)
+  })
+
   test("a BEHIND branch is left for the merger under non-merging postures (#1989)", async () => {
-    const [script] = await Promise.all([
+    const [currency, tick, settle, report, script] = await Promise.all([
+      readRepoFile(BRANCH_CURRENCY),
+      readRepoFile("skills/ce-babysit-pr/references/tick.md"),
+      readRepoFile("skills/ce-babysit-pr/references/settle.md"),
+      readRepoFile("skills/ce-babysit-pr/references/report.md"),
       readRepoFile("skills/ce-babysit-pr/scripts/pr-snapshot"),
     ])
     expect(script).toContain('"--defer-behind-to-merge"')
     expect(script).toContain('"update_branch_at_merge"')
+    expect(currency).toMatch(/Under `target` and `stack-ready`[^.]{0,160}pass `--defer-behind-to-merge`/)
+    expect(currency).toMatch(/Omit the flag under `stack-land` or when the user asked to keep the branch current/)
+    expect(currency).toMatch(/`DIRTY` is unaffected/)
+    expect(tick).toMatch(/`--defer-behind-to-merge`[^.]{0,120}`references\/branch-currency.md`/)
+    expect(settle).toMatch(/`merge_state_status == "CLEAN"`[^\n]{0,400}or `update_branch_at_merge` is true/)
+    expect(report).toMatch(/`update_branch_at_merge`[^\n]{0,120}Update the branch when you merge/)
   })
 
   test("dirty maintenance proves push authority, previews exact-base conflicts, and parks semantic choices", async () => {
@@ -955,8 +988,10 @@ describe("ce-babysit-pr always-loaded body pins", () => {
     expect(description).not.toMatch(/base movement/i)
     expect(body).toMatch(/Branch currency is consumption-only/)
     expect(body).toMatch(/only for the exact `branch_currency` item the snapshot emitted/)
+    expect(body).toMatch(/which owns who updates a `BEHIND` branch/)
     expect(body).toMatch(/Never infer an item from[^.]*base movement[^.]*sibling PR merging[^.]*`CLEAN`\/`MERGEABLE`[^.]*`BLOCKED`[^.]*"update the branch"/)
     expect(body).toMatch(/push that restarts green CI without a claimed item is a defect/)
+    expect(body).toMatch(/`update-branch` with `expected_head_sha`, never a local merge/)
     expect(body).toMatch(/no item → nothing/)
   })
 
