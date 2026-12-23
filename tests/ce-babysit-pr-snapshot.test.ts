@@ -3245,8 +3245,8 @@ print(json.dumps({
     expect(calls).toContain("gh api repos/o/r --jq .default_branch")
     expect(chain.manager_status).toBe("absent")
     expect(chain.relationship_status).toBe("dependent")
-    expect(chain.parent_prs.map((pr) => pr.number)).toEqual([41])
-    expect(chain.dependent_prs.map((pr) => pr.number)).toEqual([43])
+    expect(chain.parent_prs.map((pr: { number: number }) => pr.number)).toEqual([41])
+    expect(chain.dependent_prs.map((pr: { number: number }) => pr.number)).toEqual([43])
 
     const blocker = spawnSync("python3", ["-c", `
 import json
